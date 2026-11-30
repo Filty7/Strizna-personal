@@ -1704,7 +1704,7 @@ function openHoursReport(pid,k0){
 function openPayment(pid,payId){
   const p=getP(pid),x=payId?p.payments.find(z=>z.id===payId):null,d=new Date();
   modal(x?'Upravit platbu':'Nová platba',`<form id="fpay" class="form"><p class="muted" style="margin-top:-4px"><i class="dot" style="--c:${tagColor(p.tag)}"></i> ${esc(p.name)}</p>
-    <label class="fld"><span>Komu</span><select class="inp" name="person" id="fpay-person">${p.members.map(m=>`<option value="${m.personId}" ${x&&x.personId===m.personId?'selected':''}>${esc(fullName(getPer(m.personId)))}${m.removedAt?' (odebrán)':''}</option>`).join('')}</select></label>
+    <label class="fld"><span>Komu</span><select class="inp" name="person" id="fpay-person">${p.members.map(m=>`<option value="${m.personId}" ${(x?x.personId===m.personId:m.personId==='u001')?'selected':''}>${esc(fullName(getPer(m.personId)))}${m.removedAt?' (odebrán)':''}</option>`).join('')}</select></label>
     <div class="frow"><label class="fld grow"><span>Měsíc platby</span>${monthSelect('m',x?x.month:d.getMonth()+1)}</label><label class="fld w-sm"><span>Rok</span><input class="inp" type="text" inputmode="decimal" name="y" id="f-y" value="${x?x.year:d.getFullYear()}"></label></div>
     <div class="frow"><label class="fld grow"><span>Částka Kč</span><input class="inp" type="text" inputmode="decimal" min="0" step="1" name="amount" id="fpay-amount" value="${x?x.amount:''}" required></label><label class="fld grow"><span>Poznámka <i>nepovinné</i></span><input class="inp" name="note" id="fpay-note" value="${esc(x?x.note:'')}" placeholder="faktura, záloha…"></label></div>
     <p class="hint" id="fpay-bal"></p>
