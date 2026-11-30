@@ -1146,7 +1146,7 @@ function viewPerson(id){
   const projIds=new Set(state.projects.filter(p=>p.status==='active'&&p.members.some(m=>m.personId===id&&!m.removedAt)).map(p=>p.id)),nowK=ymNow();Object.entries(L.past).concat(Object.entries(L.fut)).forEach(([k,o])=>{if(+k>=nowK-WIN&&+k<nowK+WIN)Object.keys(o).forEach(id=>projIds.add(id));});const pcm=projColors(projIds);
   return `<button class="linkback" data-act="back">← Zpět</button>
   <section class="ph"><div class="perhead">${avatar(per,'xl')}<div><p class="eyebrow">Adresář</p><h1>${esc(fullName(per))}</h1><div class="pos">${esc(per.position||'bez pozice')}</div></div></div>
-    <div class="ph-actions"><div class="tagrow" aria-label="Barva">${TAGS.map(t=>`<button class="tagbtn" style="--c:${t.color}" title="${t.name}" aria-pressed="${t.id===per.tag}" data-act="set-tag" data-kind="person" data-id="${per.id}" data-tag="${t.id}"></button>`).join('')}</div>${unitSeg()}<button class="btn" data-act="edit-person" data-id="${per.id}">Upravit</button></div></section>
+    <div class="ph-actions"><div class="tagrow" aria-label="Barva">${TAGS.map(t=>`<button class="tagbtn" style="--c:${t.color}" title="${t.name}" aria-pressed="${t.id===per.tag}" data-act="set-tag" data-kind="person" data-id="${per.id}" data-tag="${t.id}"></button>`).join('')}</div>${unitSeg()}<button class="btn" data-act="hours-report" data-id="${per.id}">Výpis hodin</button><button class="btn" data-act="edit-person" data-id="${per.id}">Upravit</button></div></section>
   <div class="contact-list">${per.phone?`<span class="mono">${esc(per.phone)} ${copy(per.phone)}</span>`:''}${per.email?`<span class="mono">${esc(per.email)} ${copy(per.email)}</span>`:''}</div>
   <dl class="kpis">
     <div class="kpi"><dt>Vytížení teď</dt><dd class="lc ${loadCls(L.r)}">${num1(L.avg)} d <small>/ měs · ${pct(L.r)}</small></dd><span class="hint">Ø posl. ${WIN} měsíců · ${loadTxt(L.r)}</span></div>
@@ -1676,6 +1676,31 @@ function personDays(pid){
   return `<section class="card"><div class="card-h"><h2>Den po dni</h2><div class="mnav"><button class="gear" data-act="day-nav" data-d="-1" aria-label="Předchozí měsíc">‹</button><b>${cap1(MONTHS[m-1])} ${y} · ${fmtNum(tot)} h</b><button class="gear" data-act="day-nav" data-d="1" aria-label="Další měsíc">›</button></div></div>
   <div class="cal">${['po','út','st','čt','pá','so','ne'].map(x=>`<div class="cal-w">${x}</div>`).join('')}${cells}</div><p class="hint">Denní zápisy ze všech projektů. Barevná tečka = projekt.</p></section>`;
 }
+/* Výpis hodin člověka po měsících: odpracováno na jednotlivých projektech (měsíční zápis, u denních zápisů jejich součet). */
+function hoursReport(pid,k){const y=ymY(k),m=ymM(k),rows=[];
+  state.projects.forEach(p=>{const mem=p.members.find(x=>x.personId===pid);if(!mem)return;const l=p.logs.find(x=>x.personId===pid&&x.year===y&&x.month===m);
+    const days=dailyOf(p).filter(e=>e.personId===pid&&ymOf(e.date)===k),ds=days.reduce((a,e)=>a+e.hours,0),h=l?l.hours:ds;if(!h&&!days.length)return;
+    rows.push({p,mem,h,d:h/memberHPD(p,mem),nd:days.length,ds,diff:l&&days.length&&Math.abs(l.hours-ds)>0.01,earn:mem.dayRate?h/memberHPD(p,mem)*mem.dayRate:null});});
+  return rows.sort((a,b)=>b.h-a.h);}
+function openHoursReport(pid,k0){
+  const per=getPer(pid);let k=k0!=null?k0:ymNow();
+  const months=new Set();state.projects.forEach(p=>{p.logs.forEach(l=>{if(l.personId===pid&&l.hours>0)months.add(ym(l.year,l.month));});dailyOf(p).forEach(e=>{if(e.personId===pid)months.add(ymOf(e.date));});});
+  const mk=[...months].sort((a,b)=>a-b),minK=mk.length?Math.min(mk[0],ymNow()):ymNow(),maxK=Math.max(ymNow(),mk.length?mk[mk.length-1]:ymNow());
+  const body=()=>{const rows=hoursReport(pid,k),tH=rows.reduce((a,r)=>a+r.h,0),tD=rows.reduce((a,r)=>a+r.d,0),tE=rows.reduce((a,r)=>a+(r.earn||0),0),anyE=rows.some(r=>r.earn!=null);
+    return `<div class="mnav big" style="justify-content:center"><button class="gear" data-hr="-1" aria-label="Předchozí měsíc" ${k<=minK?'disabled':''}>‹</button><b>${cap1(MONTHS[ymM(k)-1])} ${ymY(k)}</b><button class="gear" data-hr="1" aria-label="Další měsíc" ${k>=maxK?'disabled':''}>›</button></div>
+    ${k===ymNow()?'<p class="hint" style="text-align:center">Měsíc probíhá – průběžný stav podle zápisů.</p>':''}
+    ${rows.length?`<div class="tscroll"><table class="tbl compact"><thead><tr><th>Projekt</th><th class="num">Hodiny</th><th class="num">Dny</th>${anyE?'<th class="num">Vyděláno</th>':''}</tr></thead><tbody>
+      ${rows.map(r=>`<tr><td><button class="who" data-hr-open="${r.p.id}"><i class="dot" style="--c:${tagColor(r.p.tag)}"></i><span><b>${esc(r.p.name)}</b><small>${r.nd?`${r.nd} ${plural(r.nd,'denní zápis','denní zápisy','denních zápisů')}${r.diff?` · denně ${fmtNum(r.ds)} h, měsíčně upraveno`:''}`:'měsíční zápis'}${r.p.status==='closed'?' · uzavřeno':''}</small></span></button></td>
+        <td class="num"><b>${fmtNum(r.h)} h</b></td><td class="num">${num1(r.d)} d</td>${anyE?`<td class="num">${r.earn!=null?czk(r.earn):'<span class="faint">—</span>'}</td>`:''}</tr>`).join('')}
+      </tbody><tfoot><tr><td>Celkem</td><td class="num">${fmtNum(tH)} h</td><td class="num">${num1(tD)} d</td>${anyE?`<td class="num">${czk(tE)}</td>`:''}</tr></tfoot></table></div>`
+      :`<p class="faint" style="text-align:center;padding:16px 0">V tomto měsíci nic zapsáno.</p>`}
+    <footer class="m-foot"><button type="button" class="btn ghost" id="hr-copy" ${rows.length?'':'disabled'}>Kopírovat jako text</button><span class="spacer"></span><button type="button" class="btn" data-act="close-modal">Zavřít</button></footer>`;};
+  const text=()=>{const rows=hoursReport(pid,k),tH=rows.reduce((a,r)=>a+r.h,0);return `${fullName(per)} · ${cap1(MONTHS[ymM(k)-1])} ${ymY(k)}\n`+rows.map(r=>`${r.p.name}: ${fmtNum(r.h)} h (${num1(r.d)} d)`).join('\n')+`\nCelkem: ${fmtNum(tH)} h`;};
+  modal(`Výpis hodin · ${fullName(per)}`,`<div id="hr">${body()}</div>`,{noFocus:true,onMount(md){const box=md.querySelector('#hr');
+    box.addEventListener('click',e=>{const nb=e.target.closest('[data-hr]');if(nb&&!nb.disabled){k+=+nb.dataset.hr;box.innerHTML=body();return;}
+      const op=e.target.closest('[data-hr-open]');if(op){const p=getP(op.dataset.hrOpen);closeModal();go(p.status==='closed'?'summary':'project',p.id);return;}
+      if(e.target.closest('#hr-copy')){const b=e.target.closest('#hr-copy'),t=text();try{navigator.clipboard.writeText(t).then(()=>{b.textContent='Zkopírováno';},()=>{b.textContent='Nepodařilo se';});}catch(x){b.textContent='Nepodařilo se';}}});}});
+}
 function openPayment(pid,payId){
   const p=getP(pid),x=payId?p.payments.find(z=>z.id===payId):null,d=new Date();
   modal(x?'Upravit platbu':'Nová platba',`<form id="fpay" class="form"><p class="muted" style="margin-top:-4px"><i class="dot" style="--c:${tagColor(p.tag)}"></i> ${esc(p.name)}</p>
@@ -1776,6 +1801,7 @@ const ACTS={
   'open-detail':t=>go('project',t.dataset.id),
   'open-summary':t=>go('summary',t.dataset.id),
   'open-person':t=>go('person',t.dataset.id),
+  'hours-report':t=>openHoursReport(t.dataset.id),
   back:()=>back(),
   unit:t=>{ui.unit=t.dataset.u;savePrefs();render();},
   'new-project':()=>openNewProject(),
