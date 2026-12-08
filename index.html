@@ -922,7 +922,7 @@ function schedule(){
 function forecast(p){if(p.status!=='active')return [];return schedule()[p.id]||[];}
 function personLoad(pid){
   const per=getPer(pid),cap=capOf(per),now=ymNow(),past={},fut={};let first=Infinity;
-  state.projects.forEach(p=>{if(p.status!=='active')return;const m=p.members.find(x=>x.personId===pid);if(!m)return;first=Math.min(first,ymOf(m.addedAt));
+  state.projects.forEach(p=>{const m=p.members.find(x=>x.personId===pid);if(!m)return;first=Math.min(first,ymOf(m.addedAt));
     p.logs.forEach(l=>{if(l.personId!==pid)return;const k=ym(l.year,l.month);past[k]=past[k]||{};past[k][p.id]=(past[k][p.id]||0)+l.hours/whd(m);});
     forecast(p).forEach(f=>{if(f.pid!==pid)return;fut[f.k]=fut[f.k]||{};fut[f.k][p.id]=(fut[f.k][p.id]||0)+f.hours/whd(m);});});
   const from=Math.max(now-WIN,isFinite(first)?first:now);let sum=0,n=0;for(let k=from;k<now;k++){n++;sum+=sumV(past[k]);}
@@ -1062,7 +1062,7 @@ function capacityCard(){
   const now=ymNow(),rows=state.people.map(per=>({per,L:personLoad(per.id)}));
   rows.sort((a,b)=>(b.L.next[0].r+b.L.next[1].r)-(a.L.next[0].r+a.L.next[1].r));
   const cell=n=>`<td class="num"><span class="hc fc ${n.d<0.05?'zero':loadCls(n.r)}" title="Předpoklad · ${cap1(MONTHS[ymM(n.k)-1])} ${ymY(n.k)}: ${num1(n.d)} d, ${pct(n.r)} kapacity">${n.d<0.05?'0':Math.round(n.d)}</span></td>`;
-  return `<section class="card"><div class="card-h"><h2>Vytížení lidí</h2><span class="hint">jen aktivní projekty · dny práce za měsíc (8 h, případně směna dle nastavení) · šrafovaně = předpoklad · kapacita ${CAPD()} d · ${WIN} měsíců zpět a dopředu</span></div>
+  return `<section class="card"><div class="card-h"><h2>Vytížení lidí</h2><span class="hint">odpracováno ze všech projektů, předpověď z aktivních · dny práce za měsíc (8 h, případně směna dle nastavení) · šrafovaně = předpoklad · kapacita ${CAPD()} d · ${WIN} měsíců zpět a dopředu</span></div>
   <div class="tscroll"><table class="tbl compact"><thead><tr><th>Člověk</th><th class="num">Ø posl. ${WIN} m.</th>${rows[0]?rows[0].L.next.map(n=>`<th class="num">${mLabel(n.k)}${n.k===now?' *':''}</th>`).join(''):''}</tr></thead><tbody>
   ${rows.map(({per,L})=>`<tr><td><button class="who" data-act="open-person" data-id="${per.id}">${avatar(per)}<span><b>${esc(fullName(per))}</b><small>${esc(per.position||'')}${L.cap!==CAPD()?` · kapacita ${L.cap} d`:''}</small></span></button></td><td class="num"><span class="lc ${loadCls(L.r)}"><b>${num1(L.avg)} d</b> · ${pct(L.r)}</span></td>${L.next.map(cell).join('')}</tr>`).join('')}
   </tbody></table></div><p class="hint">* aktuální měsíc = už zapsané hodiny + předpověď. Předpověď: zbývající práce (z hotovo %, odhadu MD nebo rozpočtu) se dělí podle dosavadního podílu lidí na projektu a plánuje se tak, aby nikdo nepřekročil kapacitu. Nad kapacitu jde jen tehdy, když to jinak nejde stihnout do deadlinu.</p></section>`;
@@ -1156,7 +1156,7 @@ function viewPerson(id){
     <div class="kpi ${owe>0?'warn':''}"><dt>Dlužím mu/jí</dt><dd>${czk(owe)}</dd></div>
     <div class="kpi"><dt>Průměrné hodnocení</dt><dd>${r?`${num1(r.avg)} <small>z 5 · ${r.n} ${plural(r.n,'projekt','projekty','projektů')}</small>`:'<small>zatím nehodnoceno</small>'}</dd>${r?starsTxt(r.avg):''}</div>
   </dl>
-  <section class="card"><div class="card-h"><h2>Vytížení</h2><div class="legend">${state.projects.filter(p=>projIds.has(p.id)).map(p=>{return p?`<span><i class="dot" style="--c:${pcm[p.id]}"></i>${esc(p.name)}</span>`:'';}).join('')}<span><i class="dot hatch"></i>předpověď</span></div></div>${personChart(L,pcm)}<p class="hint">Jen aktivní projekty. Dny po 8 h (nebo podle směny nastavené na projektu). Kapacita ${L.cap} d/měsíc${L.cap!==CAPD()?' (vlastní nastavení)':''}, změníte v Upravit.</p></section>
+  <section class="card"><div class="card-h"><h2>Vytížení</h2><div class="legend">${state.projects.filter(p=>projIds.has(p.id)).map(p=>{return p?`<span><i class="dot" style="--c:${pcm[p.id]}"></i>${esc(p.name)}</span>`:'';}).join('')}<span><i class="dot hatch"></i>předpověď</span></div></div>${personChart(L,pcm)}<p class="hint">Odpracováno ze všech projektů včetně archivu, předpověď jen z aktivních. Dny po 8 h (nebo podle směny nastavené na projektu). Kapacita ${L.cap} d/měsíc${L.cap!==CAPD()?' (vlastní nastavení)':''}, změníte v Upravit.</p></section>
   ${personDays(id)}
   <div class="detail"><div>
     <section class="card"><div class="card-h"><h2>Aktivně pracuje na</h2></div>
