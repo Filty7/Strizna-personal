@@ -715,7 +715,7 @@ function portfolio(scope){const list=state.projects.filter(p=>scope==='all'||(sc
     p.logs.forEach(l=>{wd+=l.hours/whd(p.members.find(x=>x.personId===l.personId));});});
   const mk=[...months];
   return{n:list.length,h,d,cost,owe,over,months:months.size,ppl:ppl.size,pm:pm.size,wd,minK:mk.length?Math.min(...mk):null,maxK:mk.length?Math.max(...mk):null};}
-function personRating(pid){const r=[];state.projects.forEach(p=>p.members.forEach(m=>{if(m.personId===pid&&m.rating)r.push(m.rating);}));return r.length?{avg:r.reduce((a,b)=>a+b,0)/r.length,n:r.length}:null;}
+function personRating(pid){const r=[];state.projects.forEach(p=>p.members.forEach(m=>{if(m.personId===pid&&m.rating)r.push(m.rating);}));const per=getPer(pid);((per&&per.ratings)||[]).forEach(x=>{if(x.stars)r.push(x.stars);});return r.length?{avg:r.reduce((a,b)=>a+b,0)/r.length,n:r.length}:null;}
 function teamRating(p){const r=p.members.filter(m=>m.rating).map(m=>m.rating);return r.length?r.reduce((a,b)=>a+b,0)/r.length:null;}
 const personActive=pid=>state.projects.filter(p=>p.status==='active'&&p.members.some(m=>m.personId===pid&&!m.removedAt));
 function defaultLogMonth(){const d=new Date();let y=d.getFullYear(),m=d.getMonth()+1;if(d.getDate()<=10){m--;if(m===0){m=12;y--;}}return{y,m};}
@@ -1154,7 +1154,7 @@ function viewPerson(id){
     <div class="kpi"><dt>Aktivní projekty</dt><dd>${act.length}</dd></div>
     <div class="kpi"><dt>Odpracováno celkem</dt><dd>${fw(totH,totD)}</dd><span class="hint">vyděláno ${czk(totE)}</span></div>
     <div class="kpi ${owe>0?'warn':''}"><dt>Dlužím mu/jí</dt><dd>${czk(owe)}</dd></div>
-    <div class="kpi"><dt>Průměrné hodnocení</dt><dd>${r?`${num1(r.avg)} <small>z 5 · ${r.n} ${plural(r.n,'projekt','projekty','projektů')}</small>`:'<small>zatím nehodnoceno</small>'}</dd>${r?starsTxt(r.avg):''}</div>
+    <div class="kpi"><dt>Průměrné hodnocení</dt><dd>${r?`${num1(r.avg)} <small>z 5 · ${r.n} ${plural(r.n,'hodnocení','hodnocení','hodnocení')}</small>`:'<small>zatím nehodnoceno</small>'}</dd>${r?starsTxt(r.avg):''}</div>
   </dl>
   <section class="card"><div class="card-h"><h2>Vytížení</h2><div class="legend">${state.projects.filter(p=>projIds.has(p.id)).map(p=>{return p?`<span><i class="dot" style="--c:${pcm[p.id]}"></i>${esc(p.name)}</span>`:'';}).join('')}<span><i class="dot hatch"></i>předpověď</span></div></div>${personChart(L,pcm)}<p class="hint">Odpracováno ze všech projektů včetně archivu, předpověď jen z aktivních. Dny po 8 h (nebo podle směny nastavené na projektu). Kapacita ${L.cap} d/měsíc${L.cap!==CAPD()?' (vlastní nastavení)':''}, změníte v Upravit.</p></section>
   ${personDays(id)}
@@ -1169,6 +1169,9 @@ function viewPerson(id){
         <td class="num" data-l="Odpracováno">${fw(x.h,x.d)}</td><td class="num" data-l="Podíl">${pct(x.share)}</td><td class="num" data-l="Vyděláno">${x.m.dayRate?czk(x.earned):'—'}</td><td data-l="Hodnocení">${x.m.rating?starsTxt(x.m.rating):'<span class="faint">—</span>'}</td></tr>`).join('')}
       </tbody></table></div>`:'<p class="faint">Zatím žádné projekty.</p>'}</section>
   </div><div>
+    <section class="card"><div class="card-h"><h2>Hodnocení</h2><button class="btn sm" data-act="rate-person" data-id="${per.id}">+ Hodnocení</button></div>${(()=>{
+      const items=[...(per.ratings||[]).map(x=>({own:1,id:x.id,date:x.date,stars:x.stars,text:x.note||''})),...hs.filter(x=>x.m.rating).map(x=>({date:x.end||x.m.addedAt,stars:x.m.rating,text:'projekt '+x.p.name,pid:x.p.id}))].sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+      return items.length?`<ul class="note-list">${items.map(x=>`<li><div class="note-meta"><span>${starsTxt(x.stars)} <span class="mono">${fmtDate(x.date)}</span></span>${x.own?`<span><button class="x" data-act="rate-person" data-id="${per.id}" data-rid="${x.id}">Upravit</button></span>`:'<span>z projektu</span>'}</div>${x.text?`<p>${esc(x.text).replace(/\n/g,'<br>')}</p>`:''}</li>`).join('')}</ul>`:'<p class="faint">Zatím bez hodnocení.</p>';})()}</section>
     <section class="card"><div class="card-h"><h2>Poznámky</h2></div>${notesBlock('person',per.id,per.notes||[])}</section>
   </div></div>`;
 }
@@ -1701,6 +1704,19 @@ function openHoursReport(pid,k0){
       const op=e.target.closest('[data-hr-open]');if(op){const p=getP(op.dataset.hrOpen);closeModal();go(p.status==='closed'?'summary':'project',p.id);return;}
       if(e.target.closest('#hr-copy')){const b=e.target.closest('#hr-copy'),t=text();try{navigator.clipboard.writeText(t).then(()=>{b.textContent='Zkopírováno';},()=>{b.textContent='Nepodařilo se';});}catch(x){b.textContent='Nepodařilo se';}}});}});
 }
+function openRatePerson(pid,rid){
+  const per=getPer(pid),list=per.ratings||(per.ratings=[]),x=rid?list.find(r=>r.id===rid):null;
+  modal(x?'Upravit hodnocení':'Nové hodnocení',`<form id="fr" class="form"><p class="muted" style="margin-top:-4px">${esc(fullName(per))} · mimo projekt</p>
+    <div class="frow" style="align-items:flex-end"><div class="fld grow"><span>Hodnocení</span>${starInput('stars',x?x.stars:null)}</div><label class="fld w-date"><span>Datum</span><input type="date" class="inp" name="date" id="fr-date" value="${x?x.date:todayISO()}" required></label></div>
+    <label class="fld"><span>Poznámka <i>nepovinné</i></span><textarea class="inp" name="note" id="fr-note" rows="3" placeholder="za co, jak se osvědčil/a…">${esc(x?x.note:'')}</textarea></label>
+    <p class="err" id="fr-err" hidden>Vyberte počet hvězd.</p>
+    ${footer(x?'Uložit':'Přidat hodnocení',x?'<button type="button" class="btn danger" id="fr-del">Smazat</button>':'')}</form>`,{noFocus:true,onMount(m){
+      const f=m.querySelector('#fr');
+      f.addEventListener('submit',e=>{e.preventDefault();const fd=new FormData(f),st=+fd.get('stars');if(!st){m.querySelector('#fr-err').hidden=false;return;}
+        const v={stars:st,date:fd.get('date')||todayISO(),note:(fd.get('note')||'').trim()};if(x)Object.assign(x,v);else list.push({id:uid(),...v});closeModal();commit(x?'Hodnocení upraveno':'Hodnocení přidáno');});
+      const del=m.querySelector('#fr-del');if(del)del.addEventListener('click',()=>{if(!armed(del,'Opravdu smazat?'))return;per.ratings=list.filter(r=>r!==x);closeModal();commit('Hodnocení smazáno');});
+  }});
+}
 function openPayment(pid,payId){
   const p=getP(pid),x=payId?p.payments.find(z=>z.id===payId):null,d=new Date();
   modal(x?'Upravit platbu':'Nová platba',`<form id="fpay" class="form"><p class="muted" style="margin-top:-4px"><i class="dot" style="--c:${tagColor(p.tag)}"></i> ${esc(p.name)}</p>
@@ -1802,6 +1818,7 @@ const ACTS={
   'open-summary':t=>go('summary',t.dataset.id),
   'open-person':t=>go('person',t.dataset.id),
   'hours-report':t=>openHoursReport(t.dataset.id),
+  'rate-person':t=>openRatePerson(t.dataset.id,t.dataset.rid||null),
   back:()=>back(),
   unit:t=>{ui.unit=t.dataset.u;savePrefs();render();},
   'new-project':()=>openNewProject(),
