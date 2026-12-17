@@ -1141,7 +1141,7 @@ function sortHist(hs){const S=ui.hsort,c=new Intl.Collator('cs'),end=x=>x.end||t
 function viewPerson(id){
   const per=getPer(id);if(!per)return emptyBox('Kontakt nenalezen');
   const hs=personHistory(id),act=hs.filter(x=>x.p.status==='active'&&!x.m.removedAt),r=personRating(id);
-  const totH=hs.reduce((a,x)=>a+x.h,0),totD=hs.reduce((a,x)=>a+x.d,0),totE=hs.reduce((a,x)=>a+x.earned,0),owe=hs.reduce((a,x)=>a+Math.max(0,x.bal||0),0);
+  const totH=hs.reduce((a,x)=>a+x.h,0),totD=hs.reduce((a,x)=>a+x.d,0),totE=hs.reduce((a,x)=>a+x.earned,0),owe=hs.filter(x=>x.p.status==='active').reduce((a,x)=>a+Math.max(0,x.bal||0),0),oweAll=hs.reduce((a,x)=>a+Math.max(0,x.bal||0),0);
   const copy=v=>`<button class="copy" data-act="copy" data-text="${esc(v)}">kopírovat</button>`,L=personLoad(id),n1=L.next[1];
   const projIds=new Set(state.projects.filter(p=>p.status==='active'&&p.members.some(m=>m.personId===id&&!m.removedAt)).map(p=>p.id)),nowK=ymNow();Object.entries(L.past).concat(Object.entries(L.fut)).forEach(([k,o])=>{if(+k>=nowK-WIN&&+k<nowK+WIN)Object.keys(o).forEach(id=>projIds.add(id));});const pcm=projColors(projIds);
   return `<button class="linkback" data-act="back">← Zpět</button>
@@ -1153,7 +1153,7 @@ function viewPerson(id){
     <div class="kpi"><dt>Příští měsíc (${MONTHS[ymM(n1.k)-1]})</dt><dd class="lc ${loadCls(n1.r)}">${num1(n1.d)} d <small>· ${pct(n1.r)}</small></dd><span class="hint">volno ~${num1(Math.max(0,L.cap-n1.d))} d z ${L.cap} d</span></div>
     <div class="kpi"><dt>Aktivní projekty</dt><dd>${act.length}</dd></div>
     <div class="kpi"><dt>Odpracováno celkem</dt><dd>${fw(totH,totD)}</dd><span class="hint">vyděláno ${czk(totE)}</span></div>
-    <div class="kpi ${owe>0?'warn':''}"><dt>Dlužím mu/jí</dt><dd>${czk(owe)}</dd></div>
+    <div class="kpi ${owe>0?'warn':''}"><dt>Dlužím mu/jí</dt><dd>${czk(owe)}</dd><span class="hint">z aktivních projektů${oweAll-owe>=1?` · v archivu nedoplaceno ${czk(oweAll-owe)}`:''}</span></div>
     <div class="kpi"><dt>Průměrné hodnocení</dt><dd>${r?`${num1(r.avg)} <small>z 5 · ${r.n} ${plural(r.n,'hodnocení','hodnocení','hodnocení')}</small>`:'<small>zatím nehodnoceno</small>'}</dd>${r?starsTxt(r.avg):''}</div>
   </dl>
   <section class="card"><div class="card-h"><h2>Vytížení</h2><div class="legend">${state.projects.filter(p=>projIds.has(p.id)).map(p=>{return p?`<span><i class="dot" style="--c:${pcm[p.id]}"></i>${esc(p.name)}</span>`:'';}).join('')}<span><i class="dot hatch"></i>předpověď</span></div></div>${personChart(L,pcm)}<p class="hint">Odpracováno ze všech projektů včetně archivu, předpověď jen z aktivních. Dny po 8 h (nebo podle směny nastavené na projektu). Kapacita ${L.cap} d/měsíc${L.cap!==CAPD()?' (vlastní nastavení)':''}, změníte v Upravit.</p></section>
