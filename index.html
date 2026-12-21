@@ -1312,7 +1312,14 @@ function viewSummary(id){
 const WK=()=>{const w=state.worklog||(state.worklog=[]);w.forEach(e=>{if(e.volno&&!e.type){e.type='dovolena';}delete e.volno;});return w;};
 /* typ dne: (prázdné) = práce, 'dovolena' = dovolená (do průměru se nepočítá, eviduje se), 'neplaceno' = neplacené volno (pracovní den s 0 h, do průměru se počítá) */
 const isVac=e=>e.type==='dovolena',isUnpaid=e=>e.type==='neplaceno';
-const isWeekend=iso=>{const d=new Date(iso+'T12:00').getDay();return d===0||d===6;};
+/* České státní svátky (pevné + Velký pátek a Velikonoční pondělí). V docházce se chovají jako víkend. */
+const HOL_FIX={'01-01':'Nový rok, Den obnovy samostatného českého státu','05-01':'Svátek práce','05-08':'Den vítězství','07-05':'Den slovanských věrozvěstů Cyrila a Metoděje','07-06':'Den upálení mistra Jana Husa','09-28':'Den české státnosti','10-28':'Den vzniku samostatného československého státu','11-17':'Den boje za svobodu a demokracii','12-24':'Štědrý den','12-25':'1. svátek vánoční','12-26':'2. svátek vánoční'};
+const _hol={};
+function holidays(y){if(_hol[y])return _hol[y];const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),da=(h+l-7*m+114)%31+1;
+  const o={};Object.entries(HOL_FIX).forEach(([md,n])=>o[`${y}-${md}`]=n);const es=`${y}-${pad(mo)}-${pad(da)}`;o[addDaysISO(es,-2)]='Velký pátek';o[addDaysISO(es,1)]='Velikonoční pondělí';return _hol[y]=o;}
+const holidayName=iso=>holidays(+iso.slice(0,4))[iso]||null;
+const isSatSun=iso=>{const d=new Date(iso+'T12:00').getDay();return d===0||d===6;};
+const isWeekend=iso=>isSatSun(iso)||!!holidayName(iso);
 const WDS=['ne','po','út','st','čt','pá','so'];
 const wdOf=iso=>WDS[new Date(iso+'T12:00').getDay()];
 function hm(x,plus){if(x==null||isNaN(x))return '—';let v=Math.round(x*60),day=0;while(v>=1440){v-=1440;day++;}const s=`${Math.floor(v/60)}:${pad(v%60)}`;return day&&plus!==false?s+' +1':s;}
@@ -1348,7 +1355,7 @@ function workSpanChart(k){
     g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" class="gl${key?' key':''}${mid?' mid':''}"/><text x="${L-6}" y="${(Y(v)+4).toFixed(1)}" class="ax${key?' key':''}${mid?' mid':''}" text-anchor="end">${mid?'půlnoc':(v%24)+':00'}</text>`;}
   let bars='',hits='';
   for(let d=1;d<=dim;d++){const iso=`${y}-${pad(m)}-${pad(d)}`,e=by[iso],cx=L+slot*(d-0.5),we=isWeekend(iso),x0=(cx-bw/2).toFixed(1);
-    hits+=`<rect x="${(L+slot*(d-1)).toFixed(1)}" y="${T}" width="${slot.toFixed(1)}" height="${ph}" class="wk-hit" data-act="work-day" data-date="${iso}"><title>${d}. ${m}. ${wdOf(iso)}${e?(+e.off>0?` · pauza ${hmDur(+e.off)} h`:''):' · zapsat'}</title></rect>`;
+    hits+=`<rect x="${(L+slot*(d-1)).toFixed(1)}" y="${T}" width="${slot.toFixed(1)}" height="${ph}" class="wk-hit" data-act="work-day" data-date="${iso}"><title>${d}. ${m}. ${wdOf(iso)}${holidayName(iso)?' · '+holidayName(iso):''}${e?(+e.off>0?` · pauza ${hmDur(+e.off)} h`:''):' · zapsat'}</title></rect>`;
     if(e&&isVac(e)){bars+=`<rect x="${x0}" y="${T}" width="${bw.toFixed(1)}" height="${ph}" rx="3" class="wk-bar vac"/>`;
       if(wComplete(e))bars+=`<rect x="${(cx-bw/4).toFixed(1)}" y="${Y(e.out).toFixed(1)}" width="${(bw/2).toFixed(1)}" height="${Math.max(2,Y(e.in)-Y(e.out)).toFixed(1)}" rx="2" class="wk-bar wkend"/>`;}
     else if(e&&isUnpaid(e))bars+=`<rect x="${x0}" y="${T}" width="${bw.toFixed(1)}" height="${ph}" rx="3" class="wk-bar unpaid"/>`;
@@ -1416,16 +1423,16 @@ function viewWork(){
   </dl>
   <div class="mnav big"><button class="gear" data-act="work-nav" data-d="-1" aria-label="Předchozí měsíc">‹</button><b>${cap1(MONTHS[ymM(k)-1])} ${ymY(k)}</b><button class="gear" data-act="work-nav" data-d="1" aria-label="Další měsíc">›</button>${k!==ymNow()?'<button class="btn sm ghost" data-act="work-nav" data-d="0">Tento měsíc</button>':''}</div>
   <dl class="kpis month">
-    <div class="kpi"><dt>Ø hodin na den</dt><dd class="lc">${st.avg!=null?fmtNum(st.avg)+' <small>h</small>':'—'}</dd><span class="hint">celkem ${fmtNum(st.sum)} h${st.weH?` · z toho víkendy ${fmtNum(st.weH)} h`:''}</span></div>
+    <div class="kpi"><dt>Ø hodin na den</dt><dd class="lc">${st.avg!=null?fmtNum(st.avg)+' <small>h</small>':'—'}</dd><span class="hint">celkem ${fmtNum(st.sum)} h${st.weH?` · z toho víkendy a svátky ${fmtNum(st.weH)} h`:''}</span></div>
     <div class="kpi"><dt>Ø příchod</dt><dd>${hm(st.avgIn)}</dd><span class="hint">${range(st.firstIn&&st.firstIn.in,st.lastIn&&st.lastIn.in)}</span></div>
     <div class="kpi"><dt>Ø odchod</dt><dd>${hm(st.avgOut)}</dd><span class="hint">${range(st.firstOut&&st.firstOut.out,st.lastOut&&st.lastOut.out)}</span></div>
     ${(()=>{const yl=all.filter(e=>+e.date.slice(0,4)===ymY(k)&&!isWeekend(e.date)),yv=yl.filter(isVac).length,yu=yl.filter(isUnpaid).length;
       return `<div class="kpi"><dt>Dovolená / neplacené volno</dt><dd class="lc"><span class="ok">${st.vac}</span> <small>${plural(st.vac,'den','dny','dní')}</small> / <span class="unp">${st.unpaid}</span> <small>${plural(st.unpaid,'den','dny','dní')}</small></dd><span class="hint">celkem za rok ${ymY(k)}: ${yv} ${plural(yv,'den','dny','dní')} / ${yu} ${plural(yu,'den','dny','dní')}</span></div>`;})()}
   </dl>
   <section class="card"><div class="card-h"><h2>Příchody a odchody</h2><div class="legend">
-    <span><i class="dot" style="--c:var(--accent)"></i>práce</span><span><i class="dot" style="--c:#8a6a2c"></i>pauza</span><span><i class="dot" style="--c:var(--vac)"></i>dovolená</span><span><i class="dot" style="--c:var(--unpaid)"></i>neplacené volno</span><span><i class="dot wk-we-dot"></i>víkend</span>
+    <span><i class="dot" style="--c:var(--accent)"></i>práce</span><span><i class="dot" style="--c:#8a6a2c"></i>pauza</span><span><i class="dot" style="--c:var(--vac)"></i>dovolená</span><span><i class="dot" style="--c:var(--unpaid)"></i>neplacené volno</span><span><i class="dot wk-we-dot"></i>víkend / svátek</span>
     <span class="avg-lg in">Ø příchod ${hm(st.avgIn)}</span><span class="avg-lg out">Ø odchod ${hm(st.avgOut)}</span></div></div>
-    ${workSpanChart(k)}<p class="hint">Klepnutím na den ho zapíšete nebo upravíte. Víkendová práce je jen naznačená, do průměru příchodů a odchodů se nepočítá.</p></section>
+    ${workSpanChart(k)}<p class="hint">Klepnutím na den ho zapíšete nebo upravíte. Víkendy a státní svátky jsou podbarvené; práce v nich je jen naznačená a do průměru příchodů a odchodů se nepočítá.</p></section>
   <section class="card"><div class="card-h"><h2>Rok ${yy} po měsících</h2><div class="view-tools">
     ${hasPrev?`<label class="chk"><input type="checkbox" id="wk-cmp" data-change="work-cmp" ${cmp?'checked':''}> srovnat s ${yy-1}</label>`:''}
     <div class="mnav"><button class="gear" data-act="work-year" data-d="-1" aria-label="Předchozí rok">‹</button><b>${yy}</b><button class="gear" data-act="work-year" data-d="1" aria-label="Další rok">›</button></div></div></div>
@@ -1446,7 +1453,7 @@ function openWorkDay(iso){
     ${footer('Uložit',e?'<button type="button" class="btn danger" id="fw-del">Smazat den</button>':'')}</form>`,{onMount(md){
     const f=md.querySelector('#fw'),E=f.elements;
     const calc=()=>{const tin=parseTime(E.in.value);let tout=parseTime(E.out.value);if(tin!=null&&tout!=null&&tout<=tin)tout+=24;const off=parseDur(E.off.value);
-      md.querySelector('#fw-wd').textContent=E.date.value?(isWeekend(E.date.value)?'víkend – hodiny se přičtou, den se do průměru nepočítá':WDS[new Date(E.date.value+'T12:00').getDay()]):'';
+      md.querySelector('#fw-wd').textContent=E.date.value?(isWeekend(E.date.value)?(holidayName(E.date.value)?holidayName(E.date.value)+' (svátek)':'víkend')+' – hodiny se přičtou, den se do průměru nepočítá':WDS[new Date(E.date.value+'T12:00').getDay()]):'';
       const ty=(f.querySelector('input[name=type]:checked')||{}).value||'';
       md.querySelector('#fw-thint').textContent=ty==='dovolena'?'Dovolená se eviduje zvlášť. Bez času se nepočítá jako pracovní den; když vyplníš čas (pracoval jsi), počítá se do průměru jako pracovní den.':ty==='neplaceno'?'Den se počítá jako pracovní s 0 h, takže snižuje průměr – dopracuješ ho jindy.':'';
       f.querySelectorAll('#fw-in,#fw-out,#fw-off').forEach(i=>i.disabled=ty==='neplaceno');
