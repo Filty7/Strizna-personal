@@ -171,7 +171,7 @@ textarea.inp{resize:vertical;line-height:1.45}
 .wk-bar.work{fill:var(--accent)} .wk-bar.wip{fill:var(--accent);opacity:.45}
 .wk-bar.wkend{fill:#9aa0a8;opacity:.28}
 .wk-bar.pause{fill:#8a6a2c} .wk-bar.pause.we{fill:#6b6f76;opacity:.5}
-.wk-bar.wkend.hol{fill:#c4c8ce;opacity:.6} .wk-bar.pause.we.hol{fill:#3e4248;opacity:.95}
+.wk-bar.pause.we.hol{fill:#3e4248;opacity:.95}
 .wk-bar.vac{fill:var(--vac)} .wk-bar.unpaid{fill:var(--unpaid)}
 .wk-bar.prev{fill:var(--muted);opacity:.45}
 .chart .gl.key{stroke:var(--line-2)} .chart .ax.key{fill:var(--fg);font-weight:600}
@@ -1363,7 +1363,7 @@ function workSpanChart(k){
       if(wComplete(e))bars+=`<rect x="${(cx-bw/4).toFixed(1)}" y="${Y(e.out).toFixed(1)}" width="${(bw/2).toFixed(1)}" height="${Math.max(2,Y(e.in)-Y(e.out)).toFixed(1)}" rx="2" class="wk-bar wkend"/>`;}
     else if(e&&isUnpaid(e))bars+=`<rect x="${x0}" y="${T}" width="${bw.toFixed(1)}" height="${ph}" rx="3" class="wk-bar unpaid"/>`;
     else if(e&&e.in!=null){const out=e.out!=null?e.out:Math.max(e.in+0.25,nowHours(iso)),t=wTotal(e);
-      bars+=`<rect x="${x0}" y="${Y(out).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(2,Y(e.in)-Y(out)).toFixed(1)}" rx="3" class="wk-bar ${we?'wkend'+(ss?'':' hol'):e.out==null?'wip':'work'}"/>`;
+      bars+=`<rect x="${x0}" y="${Y(out).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(2,Y(e.in)-Y(out)).toFixed(1)}" rx="3" class="wk-bar ${we?'wkend':e.out==null?'wip':'work'}"/>`;
       const po=Math.min(+e.off||0,out-e.in);if(po>0)bars+=`<rect x="${x0}" y="${Y(e.in+po).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1.5,Y(e.in)-Y(e.in+po)).toFixed(1)}" rx="3" class="wk-bar pause${we?' we'+(ss?'':' hol'):''}"/>`;
       if(t!=null&&!we)bars+=`<text x="${cx.toFixed(1)}" y="${(Y(out)-5).toFixed(1)}" class="tv sm" text-anchor="middle">${fmtNum(t)}</text>`;}
     else if(e&&wTotal(e))bars+=`<text x="${cx.toFixed(1)}" y="${T+ph-6}" class="tv sm" text-anchor="middle">+${fmtNum(wTotal(e))}</text>`;
